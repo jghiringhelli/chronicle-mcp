@@ -47,6 +47,14 @@ A gate answers *did it run*. These answer *is it any good*, which no gate here c
 |---|---|---|
 | `recall-experiment.json` | `pnpm run experiment:recall` — 51 memories, 35 labelled queries | keyword-legacy **MRR 0.26 / R@5 0.42** → shipped **0.76 / 0.83**; vectors-only 0.73 / 0.72; hybrid 0.80 / 0.79. Re-run 2026-11-13 after the padding trim: every configuration **+0.000**, and the model path's cost **151ms → 53ms** |
 | `embedding-sequence-length.json` | `bench-embedding-length.mjs --write` — the cost of fastembed's fixed 512-token padding | **3.28x** at the 64 rung (p50 144→44ms on a loaded host; the ratio is what reproduces). Every rung down to 64 returns a vector **identical** to the 512 one — cosine **1.000000** — because padding is masked out of attention. At 32 the passage vector falls to **0.960207**: that is truncation, and it is why the ladder stops at 64 |
+
+A `+0.000` is only evidence when the run could have reported otherwise, so the padding trim was
+checked against a **negative control** rather than trusted: with `sequenceLengthFor` forced below
+the rung ladder, to 16 tokens, the recall harness reports `semantic-model` **MRR 0.86 → 0.62** and
+fails the run on its own threshold. The experiment can therefore see a truncated vector, which is
+what makes the `+0.000` at the real rungs a measurement instead of a blind pass. The control is not
+committed — it was a temporary edit, and it is recorded here because the reasoning is the artifact,
+not the switch.
 | `dedup-experiment.json` | `pnpm run experiment:dedup` — 32 labelled pairs, a 51-memory pool, and 48 reversed/restated decisions | the shipped thresholds once gave **F1 0.00 for both methods**; now **0.63** by default and **0.78** with a model, with **0** contradictions merged. The guard catches **36/48** reversals (negation alone caught 29) |
 | `nfr-bench-2026-11-10-ranking.json` | `bench-nfr.mjs`, re-run after the ranking change | NFR-03 **p95 16.93ms at 10k** (budget 50ms). NFR-02 median 326.67ms, inside this host's known 210–372ms band |
 | `nfr-bench.json` | `bench-nfr.mjs --full`, 2026-11-12 — the current record, and the one that fails | NFR-03 p95 **30ms at 10k** ✔, **51ms at 50k** beyond the specified size. NFR-04 median **315ms at 50k** ✔, first pass 554ms. NFR-02 median **447ms** against 300 ✘ — **outside** the 210–372ms band, with Node + the MCP SDK alone measuring ~265ms where ADR-021 had ~165ms (RM-109) |

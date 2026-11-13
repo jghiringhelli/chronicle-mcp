@@ -1,74 +1,81 @@
 command: npx vitest run --coverage
 exit code: 0
-run: 2026-11-12T21:24:08Z
+run: 2026-11-13T21:46:23Z
 node: v24.18.0
 
 
-[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mC:/workspace/PragmaWorks/mcp/chronicle[39m
-      [2mCoverage enabled with [22m[33mv8[39m
+ RUN  v2.1.9 C:/workspace/PragmaWorks/mcp/chronicle
+      Coverage enabled with v8
 
- [32m✓[39m tests/unit/shared/runtime.test.ts [2m([22m[2m15 tests[22m[2m)[22m[90m 14[2mms[22m[39m
- [32m✓[39m tests/unit/services/contradiction.test.ts [2m([22m[2m20 tests[22m[2m)[22m[90m 8[2mms[22m[39m
- [32m✓[39m tests/unit/infrastructure/lexical-vector-gateway.test.ts [2m([22m[2m18 tests[22m[2m)[22m[90m 12[2mms[22m[39m
- [32m✓[39m tests/unit/services/recall-ranker.test.ts [2m([22m[2m19 tests[22m[2m)[22m[90m 20[2mms[22m[39m
- [32m✓[39m tests/unit/services/session-coordination.test.ts [2m([22m[2m12 tests[22m[2m)[22m[90m 51[2mms[22m[39m
- [32m✓[39m tests/unit/services/memory-service.test.ts [2m([22m[2m14 tests[22m[2m)[22m[90m 15[2mms[22m[39m
- [32m✓[39m tests/unit/adapters/sqlite-decay-parity.test.ts [2m([22m[2m12 tests[22m[2m)[22m[90m 29[2mms[22m[39m
- [32m✓[39m tests/unit/services/team-promotion-service.test.ts [2m([22m[2m21 tests[22m[2m)[22m[90m 49[2mms[22m[39m
- [32m✓[39m tests/unit/adapters/sqlite-memory-repository.test.ts [2m([22m[2m16 tests[22m[2m)[22m[90m 40[2mms[22m[39m
- [32m✓[39m tests/unit/services/prompt-log-service.test.ts [2m([22m[2m13 tests[22m[2m)[22m[90m 72[2mms[22m[39m
- [32m✓[39m tests/unit/adapters/sqlite-team-repository-search.test.ts [2m([22m[2m14 tests[22m[2m)[22m[90m 25[2mms[22m[39m
- [32m✓[39m tests/unit/infrastructure/schema.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 143[2mms[22m[39m
- [32m✓[39m tests/unit/services/sync.test.ts [2m([22m[2m15 tests[22m[2m)[22m[90m 86[2mms[22m[39m
- [32m✓[39m tests/unit/services/coordination-service.test.ts [2m([22m[2m45 tests[22m[2m)[22m[90m 214[2mms[22m[39m
- [32m✓[39m tests/unit/infrastructure/local-migration.test.ts [2m([22m[2m16 tests[22m[2m)[22m[90m 246[2mms[22m[39m
- [32m✓[39m tests/unit/domain/memory.test.ts [2m([22m[2m14 tests[22m[2m)[22m[90m 6[2mms[22m[39m
- [32m✓[39m tests/unit/adapters/sqlite-team-repository.test.ts [2m([22m[2m13 tests[22m[2m)[22m[90m 28[2mms[22m[39m
- [32m✓[39m tests/unit/infrastructure/database-concurrency.test.ts [2m([22m[2m7 tests[22m[2m)[22m[90m 88[2mms[22m[39m
- [32m✓[39m tests/unit/shared/text.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 3[2mms[22m[39m
- [32m✓[39m tests/unit/shared/time.test.ts [2m([22m[2m14 tests[22m[2m)[22m[90m 4[2mms[22m[39m
- [32m✓[39m tests/unit/infrastructure/fastembed-gateway.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 3[2mms[22m[39m
- [32m✓[39m tests/unit/domain/session.test.ts [2m([22m[2m7 tests[22m[2m)[22m[90m 5[2mms[22m[39m
- [32m✓[39m tests/unit/services/pattern-service.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 13[2mms[22m[39m
- [32m✓[39m tests/unit/services/team-service.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 6[2mms[22m[39m
- [32m✓[39m tests/unit/services/session-service.test.ts [2m([22m[2m11 tests[22m[2m)[22m[90m 20[2mms[22m[39m
- [32m✓[39m tests/unit/mcp/server.test.ts [2m([22m[2m35 tests[22m[2m)[22m[90m 177[2mms[22m[39m
-[90mstderr[2m | tests/unit/infrastructure/first-available-embedding-gateway.test.ts[2m > [22m[2mthe real composition[2m > [22m[2mfalls back to the lexical vectors when fastembed is absent
-[22m[39m  NOTE: fastembed is installed here, so the model path was exercised instead.
+ ✓ tests/unit/shared/runtime.test.ts (15 tests) 11ms
+ ✓ tests/unit/services/contradiction.test.ts (20 tests) 5ms
+ ✓ tests/unit/services/recall-ranker.test.ts (19 tests) 12ms
+ ✓ tests/unit/infrastructure/lexical-vector-gateway.test.ts (18 tests) 9ms
+ ✓ tests/unit/services/memory-service.test.ts (14 tests) 9ms
+ ✓ tests/unit/adapters/sqlite-decay-parity.test.ts (12 tests) 159ms
+ ✓ tests/unit/adapters/sqlite-team-repository-search.test.ts (14 tests) 127ms
+ ✓ tests/unit/services/prompt-log-service.test.ts (13 tests) 140ms
+ ✓ tests/unit/services/session-coordination.test.ts (12 tests) 220ms
+ ✓ tests/unit/adapters/sqlite-memory-repository.test.ts (16 tests) 170ms
+ ✓ tests/unit/services/team-promotion-service.test.ts (21 tests) 146ms
+ ✓ tests/unit/services/sync.test.ts (15 tests) 140ms
+ ✓ tests/unit/services/coordination-service.test.ts (45 tests) 330ms
+ ✓ tests/unit/adapters/sqlite-team-repository.test.ts (13 tests) 28ms
+ ✓ tests/unit/domain/memory.test.ts (14 tests) 6ms
+ ✓ tests/unit/shared/time.test.ts (14 tests) 5ms
+ ✓ tests/unit/services/session-service.test.ts (11 tests) 24ms
+ ✓ tests/unit/shared/text.test.ts (9 tests) 4ms
+ ✓ tests/unit/domain/session.test.ts (7 tests) 5ms
+ ✓ tests/unit/infrastructure/fastembed-gateway.test.ts (13 tests) 8ms
+ ✓ tests/unit/services/pattern-service.test.ts (4 tests) 14ms
+ ✓ tests/unit/services/team-service.test.ts (8 tests) 6ms
+ ✓ tests/unit/infrastructure/schema.test.ts (8 tests) 1237ms
+   ✓ ensureSchema > applies the schema to a new database and stamps the version 378ms
+   ✓ ensureSchema > is safe to call from two connections to the same file 470ms
+ ✓ tests/unit/infrastructure/database-concurrency.test.ts (7 tests) 826ms
+   ✓ database concurrency pragmas > lets a second connection write while the first holds an open read 354ms
+   ✓ database concurrency pragmas > applies the schema idempotently, so every instance may run it at startup 385ms
+stderr | tests/unit/infrastructure/first-available-embedding-gateway.test.ts > the real composition > falls back to the lexical vectors when fastembed is absent
+  NOTE: fastembed is installed here, so the model path was exercised instead.
 
- [32m✓[39m tests/unit/infrastructure/first-available-embedding-gateway.test.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 1238[2mms[22m[39m
-   [33m[2m✓[22m[39m the real composition[2m > [22mfalls back to the lexical vectors when fastembed is absent [33m1231[2mms[22m[39m
- [32m✓[39m tests/unit/shared/repo-identity.test.ts [2m([22m[2m21 tests[22m[2m)[22m[33m 2561[2mms[22m[39m
-   [33m[2m✓[22m[39m resolveProjectIdentity[2m > [22mprefers the normalised remote [33m508[2mms[22m[39m
-   [33m[2m✓[22m[39m resolveProjectIdentity[2m > [22mfalls back to the root commit when there is no remote [33m330[2mms[22m[39m
-   [33m[2m✓[22m[39m resolveProjectIdentity[2m > [22mprefixes the unstable fallbacks, so a reader can see them [33m390[2mms[22m[39m
-   [33m[2m✓[22m[39m resolveProjectIdentity[2m > [22mgives two different repositories different ids [33m380[2mms[22m[39m
-   [33m[2m✓[22m[39m resolveProjectIdentity[2m > [22mgives the same id to two clones in differently-named directories [33m409[2mms[22m[39m
-(node:26848) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+ ✓ tests/unit/infrastructure/first-available-embedding-gateway.test.ts (12 tests) 1542ms
+   ✓ the real composition > falls back to the lexical vectors when fastembed is absent 1537ms
+ ✓ tests/unit/infrastructure/local-migration.test.ts (16 tests) 1560ms
+   ✓ contributors gains kind and repo_path > adds both columns to a database that predates them 342ms
+ ✓ tests/unit/mcp/server.test.ts (35 tests) 153ms
+ ✓ tests/unit/shared/repo-identity.test.ts (21 tests) 3988ms
+   ✓ resolveProjectIdentity > prefers the normalised remote 652ms
+   ✓ resolveProjectIdentity > falls back to the root commit when there is no remote 650ms
+   ✓ resolveProjectIdentity > prefixes the unstable fallbacks, so a reader can see them 321ms
+   ✓ resolveProjectIdentity > resolves the same id from a subdirectory of the repository 314ms
+   ✓ resolveProjectIdentity > gives two different repositories different ids 919ms
+   ✓ resolveProjectIdentity > gives the same id to two clones in differently-named directories 629ms
+   ✓ resolveProjectIdentity > reports the repository root, not the subdirectory it was called from 316ms
+(node:38224) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
 (Use `node --trace-deprecation ...` to show where the warning was created)
-[90mstderr[2m | tests/unit/infrastructure/driver-upgrade.test.ts[2m > [22m[2ma database written by better-sqlite3@11 opens with @13[2m > [22m[2mreads rows the old driver wrote, with the schema migrated forward
-[22m[39m
+stderr | tests/unit/infrastructure/driver-upgrade.test.ts > a database written by better-sqlite3@11 opens with @13 > reads rows the old driver wrote, with the schema migrated forward
+
   SKIPPED: could not install better-sqlite3@11 (no registry, or no C++ toolchain —
   which is ADR-015's original problem). This assertion did NOT run.
 
 
-[90mstderr[2m | tests/unit/infrastructure/driver-upgrade.test.ts[2m > [22m[2ma database written by better-sqlite3@11 opens with @13[2m > [22m[2mreads a WAL-mode database the old driver left behind
-[22m[39m
+stderr | tests/unit/infrastructure/driver-upgrade.test.ts > a database written by better-sqlite3@11 opens with @13 > reads a WAL-mode database the old driver left behind
+
   SKIPPED: better-sqlite3@11 unavailable; this assertion did NOT run.
 
 
- [32m✓[39m tests/unit/infrastructure/driver-upgrade.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 7033[2mms[22m[39m
+ ✓ tests/unit/infrastructure/driver-upgrade.test.ts (2 tests) 7078ms
 
-[2m Test Files [22m [1m[32m29 passed[39m[22m[90m (29)[39m
-[2m      Tests [22m [1m[32m420 passed[39m[22m[90m (420)[39m
-[2m   Start at [22m 15:19:30
-[2m   Duration [22m 8.93s[2m (transform 5.52s, setup 0ms, collect 10.89s, tests 12.21s, environment 6ms, prepare 8.88s)[22m
+ Test Files  29 passed (29)
+      Tests  428 passed (428)
+   Start at  15:46:24
+   Duration  8.17s (transform 1.96s, setup 0ms, collect 6.37s, tests 17.96s, environment 6ms, prepare 5.36s)
 
-[34m % [39m[2mCoverage report from [22m[33mv8[39m
+ % Coverage report from v8
 -------------------|---------|----------|---------|---------|-------------------
 File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
 -------------------|---------|----------|---------|---------|-------------------
-All files          |   63.79 |    77.37 |   79.84 |   63.79 |                   
+All files          |   64.05 |    77.48 |   80.07 |   64.05 |                   
  ...s/repositories |    71.7 |    70.88 |   81.48 |    71.7 |                   
   index.ts         |     100 |      100 |     100 |     100 |                   
   ...repository.ts |   72.96 |    72.22 |   86.66 |   72.96 | ...68-369,373-379 
@@ -96,8 +103,8 @@ All files          |   63.79 |    77.37 |   79.84 |   63.79 |
   database.ts      |   76.62 |      100 |      60 |   76.62 | 60-74,187-191     
   schema.ts        |     100 |      100 |     100 |     100 |                   
   team-schema.ts   |     100 |      100 |     100 |     100 |                   
- ...cture/gateways |    89.7 |     94.8 |   84.37 |    89.7 |                   
-  ...ed-gateway.ts |   79.68 |    88.23 |   85.71 |   79.68 | ...,85-92,122-124 
+ ...cture/gateways |   89.38 |    93.33 |   85.71 |   89.38 |                   
+  ...ed-gateway.ts |   82.85 |    86.66 |      90 |   82.85 | ...65-266,277-279 
   ...ng-gateway.ts |   94.59 |    94.73 |    87.5 |   94.59 | 42-43             
   ...or-gateway.ts |     100 |    97.36 |     100 |     100 | 128               
   node-clock.ts    |   63.63 |      100 |   33.33 |   63.63 | 16-17,27-28       

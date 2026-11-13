@@ -290,3 +290,10 @@ valid on pnpm 10 and fails on pnpm 9 with `ERROR packages field missing or empty
 - **Wrong:** relying on `npx pnpm` (floating major) with a version-sensitive workspace file.
 - **Right:** pin the package manager — `"packageManager": "pnpm@10.x"` in `package.json`
   — so every machine and CI runner resolves the same major.
+
+### A dependency's default sequence length is a decision you did not make
+
+**What goes wrong.** fastembed pads every text to a FIXED 512 tokens, not to the batch's longest, so a seven-word query ran a 512-token pass — 3.3x the cost for a bit-identical vector.
+
+- **Wrong:** reading a dependency's default as the model's irreducible cost.
+- **Right:** time its knobs (`docs/evidence/embedding-sequence-length.json`), and serialise — mutating shared tokenizer state under `Promise.all` truncated a concurrent batch to cosine 0.9885.

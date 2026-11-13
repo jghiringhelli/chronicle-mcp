@@ -19,17 +19,123 @@ import type { EmbeddingGateway } from '../../ports/gateways/embedding-gateway.js
 import type { Embedding } from '../../domain/types.js';
 import { EmbeddingError } from '../../shared/exceptions/index.js';
 
-/** Minimal shape of the fastembed model we depend on (kept loose — optional dep). */
+/**
+ * Minimal shape of the fastembed model we depend on (kept loose — optional dep).
+ *
+ * `tokenizer` is NOT part of fastembed's published type surface. It is probed for at runtime
+ * and every use is guarded, because reading it is what makes the sequence-length trim below
+ * possible and we must degrade to the old behaviour rather than break if fastembed moves it.
+ */
 interface FlagEmbeddingModel {
   embed(texts: string[], batchSize?: number): AsyncGenerator<number[][], void, unknown>;
   queryEmbed(query: string): Promise<number[]>;
+  tokenizer?: {
+    setTruncation?(maxLength: number): void;
+    setPadding?(options: { maxLength: number; padId: number; padToken: string }): void;
+  };
 }
 
 const DEFAULT_BATCH_SIZE = 32;
 
+/**
+ * Sequence lengths the gateway will pad to, shortest first.
+ *
+ * ## Why this exists at all
+ *
+ * fastembed pads every text to a FIXED length — `setPadding({ maxLength })` at init, defaulting
+ * to 512 (`fastembed/lib/cjs/fastembed.js`, `loadTokenizer`). It does not pad to the longest
+ * text in the batch. So a seven-word query used to run a 512-token forward pass through
+ * BGE-small: the model read five hundred tokens of `[PAD]` to answer a question twelve tokens
+ * long. Measured on a 20-core Intel Ultra 7 255HX, model warm, 60 reps:
+ *
+ * | maxLength | p50 | p95 |
+ * |---|---|---|
+ * | 512 | 65.1ms | 108.4ms |
+ * | 256 | 41.9ms | 51.2ms |
+ * | 128 | 28.8ms | 49.9ms |
+ * | 64 | 18.4ms | 41.3ms |
+ *
+ * The absolute numbers move by up to 2x between runs on a loaded machine; the ~3.5-4x ratio is
+ * what reproduces. `docs/evidence/embedding-sequence-length.json`.
+ *
+ * ## Why it is free
+ *
+ * Padding is masked out of attention, so the output vector is IDENTICAL as long as nothing is
+ * truncated — measured at cosine 1.000000 between the same text embedded at 512 and at 64.
+ * That is the entire safety argument, and it is why `sequenceLengthFor` is conservative: the
+ * moment a rung is too short the text is truncated and the vector silently changes (the same
+ * text at 32, where truncation did bite, scored 0.951749).
+ *
+ * ## Why a ladder and not the exact length
+ *
+ * Each distinct tensor shape makes onnxruntime allocate its own arena. Four rungs bound that;
+ * one shape per text length would not. Powers of two from 64, because below 64 nothing real
+ * fits and above 512 the model cannot go (`max_position_embeddings: 512`).
+ */
+const MAX_SEQUENCE_LENGTH = 512;
+const LENGTH_RUNGS = [64, 128, 256, MAX_SEQUENCE_LENGTH] as const;
+
+/** BGE-small-en-v1.5's padding token, from the model's own `config.json` (`pad_token_id: 0`). */
+const PAD_ID = 0;
+const PAD_TOKEN = '[PAD]';
+
+/**
+ * fastembed's `queryEmbed` prepends this before tokenising (`fastembed.js`, `queryEmbed`).
+ * Counted so the length bound covers what is actually tokenised, not what the caller passed.
+ */
+const QUERY_PREFIX = 'query: ';
+
+/**
+ * The shortest padding length that provably cannot truncate any of `texts`.
+ *
+ * ## The bound, and why it is safe rather than tuned
+ *
+ * WordPiece splits on whitespace first and then greedily cuts each word into subwords, so every
+ * token it emits covers at least one NON-whitespace character of the input. The tokenised length
+ * is therefore at most `non-whitespace characters + 2`, the two being `[CLS]` and `[SEP]`. That
+ * is an upper bound and not an estimate: it holds for any input, including CJK, punctuation runs
+ * and `[UNK]`, which is the property that lets this be an optimisation instead of a gamble.
+ *
+ * It is deliberately loose — English prose runs about four characters per token, so a 200-token
+ * memory asks for a 512 rung it does not need. A tighter ratio would be faster and would be a
+ * guess about the text, and a guess that is wrong truncates content with no error and no log.
+ *
+ * Capped at 512: beyond that fastembed truncates today, so this is never worse than the
+ * behaviour it replaces.
+ *
+ * @param texts - The texts about to be embedded, exactly as they will be tokenised
+ * @returns One of {@link LENGTH_RUNGS}
+ */
+export function sequenceLengthFor(texts: readonly string[]): number {
+  let longest = 0;
+  for (const text of texts) {
+    let significant = 0;
+    for (const char of text) if (!/\s/.test(char)) significant++;
+    if (significant > longest) longest = significant;
+  }
+  const ceiling = longest + 2;
+  return LENGTH_RUNGS.find((rung) => rung >= ceiling) ?? MAX_SEQUENCE_LENGTH;
+}
+
 export class FastEmbedGateway implements EmbeddingGateway {
   private modelPromise: Promise<FlagEmbeddingModel> | null = null;
   private unavailable = false;
+
+  /**
+   * Tail of the serialised embedding queue.
+   *
+   * Every embed runs through this, because trimming the sequence length mutates state shared by
+   * the whole model: `setPadding` applies to the next `encode`, whichever call makes it.
+   * `TeamPromotionService.buildSemanticIndex` already issues two `generateBatch` calls under one
+   * `Promise.all`, so without this a short batch could set 64 while a long batch was mid-flight
+   * and the long one would be truncated — wrong vectors, no error, no log, and a dedup decision
+   * made on them. Serialising costs nothing the model was not already serialising: onnxruntime
+   * runs one session.
+   */
+  private queue: Promise<unknown> = Promise.resolve();
+
+  /** The length the tokenizer is currently configured for, to skip redundant reconfiguration. */
+  private currentLength: number | null = null;
 
   /**
    * De-duplication threshold for BGE-small's space: 0.75.
@@ -71,7 +177,10 @@ export class FastEmbedGateway implements EmbeddingGateway {
    */
   async generate(text: string): Promise<Embedding> {
     const model = await this.model();
-    return model.queryEmbed(text);
+    return this.serialised(async () => {
+      this.trimTo(model, sequenceLengthFor([QUERY_PREFIX + text]));
+      return model.queryEmbed(text);
+    });
   }
 
   /**
@@ -84,11 +193,19 @@ export class FastEmbedGateway implements EmbeddingGateway {
   async generateBatch(texts: string[]): Promise<Embedding[]> {
     if (texts.length === 0) return [];
     const model = await this.model();
-    const out: Embedding[] = [];
-    for await (const batch of model.embed(texts, DEFAULT_BATCH_SIZE)) {
-      for (const vector of batch) out.push(vector);
-    }
-    return out;
+    return this.serialised(async () => {
+      // One length for the whole call, taken from its longest text, because the padding is
+      // configured on the tokenizer rather than per text: every chunk of this call is going to
+      // one shape whatever we do, so the only choice is which, and the only safe which is the
+      // one that fits the longest. Two calls MAY land on different rungs — that is harmless,
+      // since a non-truncated vector is identical at every rung.
+      this.trimTo(model, sequenceLengthFor(texts));
+      const out: Embedding[] = [];
+      for await (const batch of model.embed(texts, DEFAULT_BATCH_SIZE)) {
+        for (const vector of batch) out.push(vector);
+      }
+      return out;
+    });
   }
 
   /**
@@ -112,6 +229,44 @@ export class FastEmbedGateway implements EmbeddingGateway {
     }
     if (normA === 0 || normB === 0) return 0;
     return dot / (Math.sqrt(normA) * Math.sqrt(normB));
+  }
+
+  /**
+   * Run `work` after every embed already queued, so that length changes cannot interleave.
+   *
+   * @param work - The embedding call, including its length reconfiguration
+   * @returns Whatever `work` resolves to
+   */
+  private serialised<T>(work: () => Promise<T>): Promise<T> {
+    const next = this.queue.then(work, work);
+    // The queue must survive a rejection, or one failed embed would poison every later one.
+    this.queue = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    return next;
+  }
+
+  /**
+   * Point the tokenizer at `length`, if this build of fastembed lets us.
+   *
+   * Silent no-op when the tokenizer is not reachable or does not expose the setters: the result
+   * is then fastembed's default 512 for everything, which is exactly the behaviour this method
+   * optimises away. Slower, never wrong — the only acceptable failure mode for something that
+   * reaches past a dependency's published surface.
+   *
+   * @param model - The loaded model
+   * @param length - One of {@link LENGTH_RUNGS}
+   */
+  private trimTo(model: FlagEmbeddingModel, length: number): void {
+    if (this.currentLength === length) return;
+    const tokenizer = model.tokenizer;
+    if (typeof tokenizer?.setTruncation !== 'function' || typeof tokenizer.setPadding !== 'function') {
+      return;
+    }
+    tokenizer.setTruncation(length);
+    tokenizer.setPadding({ maxLength: length, padId: PAD_ID, padToken: PAD_TOKEN });
+    this.currentLength = length;
   }
 
   /** Lazily load (and memoize) the fastembed model. */

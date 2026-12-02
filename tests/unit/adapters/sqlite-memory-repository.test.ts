@@ -142,3 +142,124 @@ describe('SqliteMemoryRepository', () => {
     expect(m.category).toBe('decision');
   });
 });
+
+describe('SqliteMemoryRepository — vectors and the space they belong to', () => {
+  let db: Database.Database;
+  let repo: SqliteMemoryRepository;
+
+  beforeEach(() => {
+    db = makeDb();
+    repo = new SqliteMemoryRepository(db);
+  });
+
+  it('stores the vector and its space as one pair', () => {
+    repo.create('m1', { content: 'rounding', memoryType: 'semantic' });
+
+    repo.attachEmbedding('m1', [0.1, 0.2, 0.3], 'bge-small-en-v1.5-onnx-q');
+
+    const row = db.prepare('SELECT embedding, embedding_model FROM memories WHERE id = ?')
+      .get('m1') as { embedding: Buffer; embedding_model: string };
+    expect(row.embedding).toBeInstanceOf(Buffer);
+    expect(row.embedding_model).toBe('bge-small-en-v1.5-onnx-q');
+    expect(repo.findById('m1')?.embeddingModel).toBe('bge-small-en-v1.5-onnx-q');
+  });
+
+  it('round-trips the vector through the BLOB without losing it', () => {
+    repo.create('m1', { content: 'rounding', memoryType: 'semantic' });
+    repo.attachEmbedding('m1', [1, -0.5, 0.25], 'm');
+
+    // Float32 is the storage format, so the values come back as Float32 can hold them. These
+    // three are exact in binary32; a test using 0.1 would be asserting the rounding error.
+    expect(repo.findById('m1')?.embedding).toEqual([1, -0.5, 0.25]);
+  });
+
+  describe('findNeedingEmbedding', () => {
+    const seed = (id: string, created: string) => {
+      const m = repo.create(id, { content: `content ${id}`, memoryType: 'semantic' });
+      db.prepare('UPDATE memories SET created_at = ? WHERE id = ?').run(created, m.id);
+    };
+
+    it('finds a memory that was never embedded', () => {
+      seed('m1', '2026-01-01T00:00:00Z');
+
+      expect(repo.findNeedingEmbedding('current', 10).map(m => m.id)).toEqual(['m1']);
+    });
+
+    it('finds a memory whose vector is from a space no longer in use', () => {
+      seed('m_null', '2026-01-01T00:00:00Z');
+      seed('m_foreign', '2026-01-02T00:00:00Z');
+      repo.attachEmbedding('m_foreign', [1, 0], 'a-model-we-no-longer-use');
+
+      const pending = repo.findNeedingEmbedding('current', 10).map(m => m.id);
+
+      expect(pending).toContain('m_null');
+      expect(pending).toContain('m_foreign');
+    });
+
+    /**
+     * The row shape only a migration can produce, and the SQL trap that would strand it.
+     *
+     * `embedding_model` was added after `embedding` (SCHEMA_VERSION 4), so a database that
+     * already held vectors comes out of the migration with the vector set and the space NULL.
+     * Written `embedding_model != ?`, that row matches neither disjunct — `NULL != 'current'` is
+     * NULL, which is not true — so it is never found, never re-embedded, and
+     * `recallHybrid`'s coverage check fails on it forever: meaning-ranking silently off, with
+     * `incomplete-coverage` as the only symptom and nothing able to clear it. `IS NOT` compares
+     * NULLs as values and finds it.
+     *
+     * Switching the query to `!=` turns this test red and leaves the rest of this block green,
+     * which is the reason it is written against raw SQL instead of through `attachEmbedding`:
+     * the repository cannot produce this state, and only the migration can.
+     */
+    it('finds a vector left without a space by the migration that added the column', () => {
+      seed('m_premigration', '2026-01-01T00:00:00Z');
+      db.prepare('UPDATE memories SET embedding = ?, embedding_model = NULL WHERE id = ?')
+        .run(Buffer.from(new Float32Array([1, 0]).buffer), 'm_premigration');
+
+      expect(repo.findNeedingEmbedding('current', 10).map(m => m.id)).toEqual(['m_premigration']);
+    });
+
+    it('skips a memory that already has a vector in the asked-for space', () => {
+      seed('m1', '2026-01-01T00:00:00Z');
+      repo.attachEmbedding('m1', [1, 0], 'current');
+
+      expect(repo.findNeedingEmbedding('current', 10)).toEqual([]);
+    });
+
+    it('returns the oldest first and stops at the limit', () => {
+      seed('m_new', '2026-03-01T00:00:00Z');
+      seed('m_old', '2026-01-01T00:00:00Z');
+      seed('m_mid', '2026-02-01T00:00:00Z');
+
+      expect(repo.findNeedingEmbedding('current', 2).map(m => m.id)).toEqual(['m_old', 'm_mid']);
+    });
+  });
+
+  it('drops the space name when an update drops the vector', () => {
+    // A row claiming a space it has no vector in is a row `findNeedingEmbedding` has to guess
+    // about. The pair moves together or not at all.
+    repo.create('m1', { content: 'rounding', memoryType: 'semantic' });
+    repo.attachEmbedding('m1', [1, 0], 'current');
+    const withVector = repo.findById('m1')!;
+
+    repo.update({ ...withVector, embedding: undefined, embeddingModel: 'current' });
+
+    const row = db.prepare('SELECT embedding, embedding_model FROM memories WHERE id = ?')
+      .get('m1') as { embedding: Buffer | null; embedding_model: string | null };
+    expect(row.embedding).toBeNull();
+    expect(row.embedding_model).toBeNull();
+  });
+
+  it('keeps the vector and its space across an unrelated update', () => {
+    repo.create('m1', { content: 'rounding', memoryType: 'semantic' });
+    repo.attachEmbedding('m1', [1, 0], 'current');
+    const m = repo.findById('m1')!;
+
+    repo.update({ ...m, weight: 0.42 });
+
+    const after = repo.findById('m1')!;
+    expect(after.weight).toBeCloseTo(0.42, 5);
+    expect(after.embedding).toEqual([1, 0]);
+    expect(after.embeddingModel).toBe('current');
+  });
+});

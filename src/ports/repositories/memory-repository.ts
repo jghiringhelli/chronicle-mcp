@@ -181,10 +181,29 @@ export interface MemoryRepository {
   }): number;
 
   /**
-   * Attach embedding to a memory.
+   * Attach an embedding, and the identity of the space it belongs to.
+   *
+   * `modelId` is not optional and not inferable: the vector is stored, so whatever wrote it is
+   * gone by the time something reads it, and the only two safe answers at read time are "the
+   * same space, use it" and "a different space, re-embed it".
    *
    * @param id - Memory identifier
    * @param embedding - Vector embedding
+   * @param modelId - The producing gateway's `EmbeddingGateway.modelId`
    */
-  attachEmbedding(id: MemoryId, embedding: Embedding): void;
+  attachEmbedding(id: MemoryId, embedding: Embedding, modelId: string): void;
+
+  /**
+   * Memories that have no usable vector in `modelId`'s space — never embedded, or embedded in
+   * a space that is no longer the one being used.
+   *
+   * Exists so the vector column can be filled by the system rather than by a migration someone
+   * has to remember to run: a bounded slice per call, oldest first, so repeated calls converge
+   * and no single call costs an unbounded number of model passes.
+   *
+   * @param modelId - The space vectors are wanted in
+   * @param limit - Maximum rows to return
+   * @returns Memories needing an embedding, oldest first
+   */
+  findNeedingEmbedding(modelId: string, limit: number): Memory[];
 }

@@ -45,6 +45,14 @@ export interface Memory {
   readonly tags: readonly string[];
   readonly source?: string;
   readonly embedding?: Embedding;
+  /**
+   * Which gateway's space {@link Memory.embedding} belongs to (`EmbeddingGateway.modelId`).
+   *
+   * Always present when `embedding` is, and the pair is only ever read together: a vector whose
+   * space does not match the gateway doing the comparing is not a worse vector, it is a
+   * meaningless one, and must be re-embedded rather than used.
+   */
+  readonly embeddingModel?: string;
   readonly confirmed: boolean;
 }
 

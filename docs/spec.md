@@ -202,7 +202,11 @@ Raw memories are distilled into three YAML artifacts (updated every 12h):
   score near zero. Vectors-only measures 0.73 / 0.72 and rank fusion 0.80 / 0.79, the second
   winning MRR by 0.04 while losing recall@5 and answering 3 of 3 queries that nothing in the
   store can answer, where the default answers 0 of 3. The `embedding` column is written at
-  `remember` time and read by that path and by promote-time de-duplication.
+  `remember` time — fire-and-forget, with the producing gateway's id beside it so two spaces are
+  never compared — and read by promote-time de-duplication and by `recall(semantic: true)`, which
+  fuses a vector ranking into the keyword one over the **same** candidates. That reorders and never
+  widens, so it does not reach a paraphrase; the response names the ranking it used, and when
+  meaning-ranking was asked for and refused it names which of the four conditions refused it.
   **A model-backed path is measured and not adopted for recall.** BGE-small via `fastembed` (a
   devDependency) reaches MRR 0.86 and recall@5 0.88, taking paraphrase from 0.42 to 0.75 — and
   costs 140-170ms per query against NFR-03's 50ms budget, so it is refused here and used for

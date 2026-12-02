@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS memories (
   tags TEXT NOT NULL DEFAULT '[]',
   source TEXT,
   embedding BLOB,
+  embedding_model TEXT,
   confirmed INTEGER NOT NULL DEFAULT 0,
   fact_subject TEXT,
   fact_predicate TEXT,
@@ -289,4 +290,4 @@ ${SCHEMA_INDEXES_SQL}`;
  * 1 = the schema as of ADR-018 (memories.scope and its indexes).
  * 2 = contributors.kind and contributors.repo_path — a contributor can be an AI session.
  */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;

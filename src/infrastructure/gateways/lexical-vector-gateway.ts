@@ -204,7 +204,27 @@ export function cosine(a: Embedding, b: Embedding): number {
  * `available()` is the only implementation of that method in the codebase that cannot return
  * false.
  */
+/**
+ * This gateway's vector space, for `EmbeddingGateway.modelId`.
+ *
+ * Exported because `experiments/recall` writes vectors with `lexicalVector` directly rather
+ * than through the gateway, and the id it stamps them with has to be the same string this
+ * gateway reports or the experiment's stored vectors would read as foreign.
+ */
+export const LEXICAL_MODEL_ID = 'lexical-hash-v1';
+
 export class LexicalVectorGateway implements EmbeddingGateway {
+  /**
+   * The vector space this gateway writes, for `EmbeddingGateway.modelId`.
+   *
+   * The version is not decoration: the feature set (tokens, adjacent pairs, character 4-grams),
+   * their relative weights and the dimension all determine the space. Change any of them and
+   * every vector already stored becomes incomparable with every new one, so the version must be
+   * bumped in the same commit — the stored-vector check then treats the old rows as needing
+   * re-embedding instead of comparing across a space that moved underneath them.
+   */
+  readonly modelId = LEXICAL_MODEL_ID;
+
   /** Identifies which vector space a stored embedding belongs to. */
   static readonly ID = 'lexical-v1';
 

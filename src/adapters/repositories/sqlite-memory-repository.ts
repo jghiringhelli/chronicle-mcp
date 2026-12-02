@@ -27,6 +27,7 @@ interface MemoryRow {
   tags: string;
   source: string | null;
   embedding: Buffer | null;
+  embedding_model: string | null;
   confirmed: number;
 }
 
@@ -54,6 +55,7 @@ function rowToMemory(row: MemoryRow): Memory {
     tags: Object.freeze(JSON.parse(row.tags) as string[]),
     source: row.source ?? undefined,
     embedding,
+    embeddingModel: row.embedding_model ?? undefined,
     confirmed: !!row.confirmed,
   };
 }
@@ -195,12 +197,17 @@ export class SqliteMemoryRepository implements MemoryRepository {
       if (memory.embedding) {
         embeddingBuffer = Buffer.from(new Float32Array(memory.embedding).buffer);
       }
+      // The vector and the name of its space are written as one pair, never independently.
+      // Dropping the vector while leaving the old model name behind would leave a row claiming
+      // a space it has no vector in; keeping a vector while losing the name would leave one
+      // that a reader cannot tell is foreign, and would therefore compare.
+      const embeddingModel = embeddingBuffer ? (memory.embeddingModel ?? null) : null;
 
       this.db.prepare(`
         UPDATE memories SET
           content = ?, memory_type = ?, tier = ?, weight = ?, decay_rate = ?,
           access_count = ?, last_accessed_at = ?, project = ?, category = ?,
-          tags = ?, source = ?, embedding = ?, confirmed = ?, scope = ?
+          tags = ?, source = ?, embedding = ?, embedding_model = ?, confirmed = ?, scope = ?
         WHERE id = ?
       `).run(
         memory.content,
@@ -215,6 +222,7 @@ export class SqliteMemoryRepository implements MemoryRepository {
         JSON.stringify(memory.tags),
         memory.source ?? null,
         embeddingBuffer,
+        embeddingModel,
         memory.confirmed ? 1 : 0,
         memory.scope,
         memory.id,
@@ -369,12 +377,36 @@ export class SqliteMemoryRepository implements MemoryRepository {
     }
   }
 
-  attachEmbedding(id: MemoryId, embedding: Embedding): void {
+  attachEmbedding(id: MemoryId, embedding: Embedding, modelId: string): void {
     try {
       const buffer = Buffer.from(new Float32Array(embedding).buffer);
-      this.db.prepare('UPDATE memories SET embedding = ? WHERE id = ?').run(buffer, id);
+      // One statement for both columns. Two would leave a window in which the vector is
+      // readable and its space is not yet recorded, and a reader in that window cannot tell a
+      // foreign vector from a current one — it would compare it.
+      this.db
+        .prepare('UPDATE memories SET embedding = ?, embedding_model = ? WHERE id = ?')
+        .run(buffer, modelId, id);
     } catch (err) {
       throw new StorageError('Failed to attach embedding', err);
+    }
+  }
+
+  findNeedingEmbedding(modelId: string, limit: number): Memory[] {
+    try {
+      // `IS NOT ?` rather than `!= ?`: SQLite's `!=` against a value is NULL for a NULL column,
+      // which is falsy, so a row that was never embedded would not match — the exact rows this
+      // query exists to find. `IS NOT` compares NULLs as values.
+      const rows = this.db
+        .prepare(
+          `SELECT * FROM memories
+           WHERE embedding IS NULL OR embedding_model IS NOT ?
+           ORDER BY created_at ASC
+           LIMIT ?`,
+        )
+        .all(modelId, limit) as MemoryRow[];
+      return rows.map(rowToMemory);
+    } catch (err) {
+      throw new StorageError('Failed to list memories needing an embedding', err);
     }
   }
 }

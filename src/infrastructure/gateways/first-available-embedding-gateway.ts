@@ -43,6 +43,19 @@ export class FirstAvailableEmbeddingGateway implements EmbeddingGateway {
   }
 
   /**
+   * The chosen gateway's vector space.
+   *
+   * Same convention as `dedupThreshold`, and for the same reason: which gateway is chosen is
+   * only known once `resolve()` has latched. Read it **after** the call that produced the
+   * vector — `generate` resolves before embedding, so a vector and this identifier taken in
+   * that order always agree. Read before any generate it reports the candidate that would be
+   * chosen, which is a prediction, not a fact.
+   */
+  get modelId(): string {
+    return (this.chosen ?? this.candidates[0])?.modelId ?? 'unavailable';
+  }
+
+  /**
    * @param candidates - Gateways in preference order. The last one should be unconditionally
    *   available, or `available()` can still answer false — which callers must handle anyway
    *   (ADR-014 §2: an absent gateway is a normal state, never an error).

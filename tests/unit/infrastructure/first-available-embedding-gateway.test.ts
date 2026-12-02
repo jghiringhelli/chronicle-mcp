@@ -11,6 +11,7 @@ import type { Embedding } from '../../../src/domain/types.js';
  */
 function fake(id: string, available: boolean, opts: { throws?: boolean } = {}): EmbeddingGateway & { probes: number } {
   const gw = {
+    modelId: id,
     probes: 0,
     async available(): Promise<boolean> {
       gw.probes++;

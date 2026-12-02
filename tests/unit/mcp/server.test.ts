@@ -181,42 +181,70 @@ describe('MCP server surface', () => {
       });
     });
 
-    it('returns project and person scope together by default', async () => {
-      const out = await call('chronicle', { action: 'recall', query: 'railway early' }) as unknown as
-        Array<{ scope: string }>;
+    /** The memories out of a recall envelope. */
+    const recall = async (args: Record<string, unknown>): Promise<Array<Record<string, unknown>>> => {
+      const out = await call('chronicle', { action: 'recall', ...args });
+      return out['memories'] as Array<Record<string, unknown>>;
+    };
 
-      expect(out.map((m) => m.scope).sort()).toEqual(['person', 'project']);
+    it('returns project and person scope together by default', async () => {
+      const out = await recall({ query: 'railway early' });
+
+      expect(out.map((m) => m['scope']).sort()).toEqual(['person', 'project']);
     });
 
     it('narrows to one scope when asked', async () => {
-      const out = await call('chronicle', { action: 'recall', query: 'railway early', scope: 'person' }) as
-        unknown as Array<{ scope: string }>;
+      const out = await recall({ query: 'railway early', scope: 'person' });
 
       expect(out).toHaveLength(1);
-      expect(out[0]?.scope).toBe('person');
+      expect(out[0]?.['scope']).toBe('person');
     });
 
-    it('returns an empty array for a query that matches nothing', async () => {
-      const out = await call('chronicle', { action: 'recall', query: 'xylophone quantum' }) as unknown as [];
+    it('returns an empty list for a query that matches nothing', async () => {
+      const out = await recall({ query: 'xylophone quantum' });
 
       expect(out).toEqual([]);
     });
 
     it('honours the limit across both scopes', async () => {
-      const out = await call('chronicle', { action: 'recall', query: 'railway early', limit: 1 }) as
-        unknown as unknown[];
+      const out = await recall({ query: 'railway early', limit: 1 });
 
       expect(out).toHaveLength(1);
     });
 
     it('reinforces what it returns', async () => {
-      const first = await call('chronicle', { action: 'recall', query: 'railway' }) as unknown as
-        Array<{ id: string; weight: number }>;
-      const w1 = first[0]!.weight;
-      const second = await call('chronicle', { action: 'recall', query: 'railway' }) as unknown as
-        Array<{ weight: number }>;
+      const first = await recall({ query: 'railway' });
+      const w1 = first[0]!['weight'] as number;
+      const second = await recall({ query: 'railway' });
 
-      expect(second[0]!.weight).toBeGreaterThan(w1);
+      expect(second[0]!['weight'] as number).toBeGreaterThan(w1);
+    });
+
+    /**
+     * The envelope exists so a caller can tell which ranking produced the order.
+     *
+     * Without it the two paths are indistinguishable from outside, and a caller that asked for
+     * meaning-ranking and silently got word-ranking would read the difference as the ranking
+     * being poor rather than absent — which is how a feature gets blamed for not running.
+     */
+    it('names the ranking it used, and why, when it is not the one asked for', async () => {
+      const keywords = await call('chronicle', { action: 'recall', query: 'railway' });
+      expect(keywords['method']).toBe('lexical');
+      // Not asked for, so there is nothing to explain.
+      expect(keywords['lexicalBecause']).toBeUndefined();
+
+      const asked = await call('chronicle', { action: 'recall', query: 'railway', semantic: true });
+      // Either it ran, or it says which of the four things stopped it. Both are informative;
+      // silence is not. Which one happens here depends on whether the vectors have caught up
+      // with the two memories this block just wrote, and that is exactly the condition the
+      // field exists to report.
+      if (asked['method'] === 'lexical') {
+        expect(['no-gateway', 'unavailable', 'incomplete-coverage', 'empty-query'])
+          .toContain(asked['lexicalBecause']);
+      } else {
+        expect(asked['method']).toBe('hybrid');
+        expect(asked['lexicalBecause']).toBeUndefined();
+      }
     });
   });
 
@@ -226,8 +254,8 @@ describe('MCP server surface', () => {
 
       await call('chronicle', { action: 'forget', id: made['id'] as string });
 
-      const left = await call('chronicle', { action: 'recall', query: 'temporary' }) as unknown as [];
-      expect(left).toEqual([]);
+      const left = await call('chronicle', { action: 'recall', query: 'temporary' });
+      expect(left['memories']).toEqual([]);
     });
 
     it('says so rather than succeeding silently for an unknown id', async () => {

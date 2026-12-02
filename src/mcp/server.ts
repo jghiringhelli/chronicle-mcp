@@ -37,6 +37,16 @@ import { resolveProject, resolveProjectIdentity } from '../shared/repo-identity.
 import { REINFORCEMENT_BOOSTS } from '../domain/types.js';
 
 /** Wire up all services and register MCP tools. */
+/**
+ * How many memories one session start may bring into the current vector space.
+ *
+ * Bounded because the work is a model pass per memory — ~45ms each warm, plus the model load on
+ * the first one — and a session start that embeds an unbounded store would be a session start
+ * that hangs on a cold machine. Twenty converges a store of a few hundred within a handful of
+ * sessions and costs about a second in the background of one of them.
+ */
+const SESSION_START_BACKFILL = 20;
+
 export function createMcpServer(): McpServer {
   const db = getDatabase();
   const idGen = new NodeIdGenerator();
@@ -44,7 +54,10 @@ export function createMcpServer(): McpServer {
   const memRepo = new SqliteMemoryRepository(db);
   const sessRepo = new SqliteSessionRepository(db);
   const prefRepo = new SqlitePreferenceRepository(db);
-  const memSvc = new MemoryService(memRepo, idGen, clock);
+  // fastembed when the user installed it (ADR-017 kept that upgrade open), the dependency-free
+  // vectors otherwise. Constructed before the services that take it, because two of them do.
+  const embeddings = new FirstAvailableEmbeddingGateway([new FastEmbedGateway(), new LexicalVectorGateway()]);
+  const memSvc = new MemoryService(memRepo, idGen, clock, embeddings);
   const sessSvc = new SessionService(sessRepo, idGen, clock);
   const trigSvc = new TriggerService(db);
   const prefSvc = new PreferenceService(prefRepo, idGen);
@@ -54,11 +67,9 @@ export function createMcpServer(): McpServer {
   const promptLogSvc = new PromptLogService(teamRepo, idGen);
   const teamSyncSvc = new TeamSyncService(teamRepo, promptLogSvc);
   const patternSvc = new PatternService(teamRepo);
-  // fastembed when the user installed it (ADR-017 kept that upgrade open), the
-  // dependency-free vectors otherwise. Handing the service a FastEmbedGateway alone meant
-  // every default install fell back to lexical similarity, which measured precision 0.00 and
-  // merged two contradictory memories (docs/evidence/dedup-experiment.json).
-  const embeddings = new FirstAvailableEmbeddingGateway([new FastEmbedGateway(), new LexicalVectorGateway()]);
+  // Handing the promotion service a FastEmbedGateway alone meant every default install fell
+  // back to lexical similarity, which measured precision 0.00 and merged two contradictory
+  // memories (docs/evidence/dedup-experiment.json).
   const promotionSvc = new TeamPromotionService(db, teamRepo, teamSyncSvc, embeddings);
 
   const server = new McpServer({ name: 'chronicle', version: '0.4.0' });
@@ -117,8 +128,10 @@ export function createMcpServer(): McpServer {
       pref_key:   z.string().optional(),
       pref_value: z.string().optional(),
       strength:   z.enum(['strong', 'moderate', 'weak']).optional(),
+      semantic:   z.boolean().optional()
+                    .describe('recall: re-order the keyword hits by meaning as well as by words. It REORDERS and never widens — a query sharing no word with any memory still returns nothing, so this does not find paraphrases. Needs embeddings; without them the keyword order is returned and the response says why.'),
     },
-    (args) => {
+    async (args) => {
       switch (args.action) {
 
         case 'remember': {
@@ -137,6 +150,11 @@ export function createMcpServer(): McpServer {
             tags: args.tags,
             confirmed: args.confirmed,
           });
+          // Vectorise AFTER answering, never before. The write is already durable, so the only
+          // thing an embed can cost here is the agent's patience — and a `remember` that waits
+          // ~45ms on a model is one an agent learns to skip. A failure leaves the row pending for
+          // the next backfill; `embed` reports rather than throws, so nothing here can reject.
+          void memSvc.embed(memory.id, memory.content);
           return { content: [{ type: 'text', text: JSON.stringify({
             id: memory.id, tier: memory.tier, weight: memory.weight,
             scope: memory.scope, project: memory.project,
@@ -148,48 +166,36 @@ export function createMcpServer(): McpServer {
 
         case 'recall': {
           // Default recall is "what is true about this repository, plus what is true about me".
-          // Person-scoped memories are not pinned to a project, so they must not be filtered out by
-          // the project predicate — hence two queries rather than one OR, which also keeps each
-          // query on an index.
+          // Both scopes and the merge live in the service, because the merge IS a ranking
+          // decision: this handler used to union the two scopes and re-sort by weight, which
+          // threw away the relevance order the ranker had just computed.
           const identity = resolveProject(args.project);
-          const scopes = args.scope ? [args.scope as MemoryScope] : undefined;
-          const limit = args.limit ?? 20;
-
-          const projectHits = (!scopes || scopes.includes('project'))
-            ? memSvc.recall({
-                query: args.query ?? '',
-                project: identity.id,
-                category: args.category,
-                memoryTypes: args.memory_types as MemoryType[] | undefined,
-                tiers: args.tiers,
-                scopes: ['project'],
-                limit,
-              })
-            : [];
-
-          const personHits = (!scopes || scopes.includes('person'))
-            ? memSvc.recall({
-                query: args.query ?? '',
-                category: args.category,
-                memoryTypes: args.memory_types as MemoryType[] | undefined,
-                tiers: args.tiers,
-                scopes: ['person'],
-                limit,
-              })
-            : [];
-
-          const memories = [...projectHits, ...personHits]
-            .sort((a, b) => b.weight - a.weight)
-            .slice(0, limit);
-          for (const m of memories) {
+          const result = await memSvc.recallScoped({
+            query: args.query ?? '',
+            project: identity.id,
+            category: args.category,
+            memoryTypes: args.memory_types as MemoryType[] | undefined,
+            tiers: args.tiers,
+            scopes: args.scope ? [args.scope as MemoryScope] : undefined,
+            limit: args.limit ?? 20,
+            semantic: args.semantic,
+          });
+          for (const m of result.memories) {
             try { memSvc.reinforce(m.id, 'RECALL_HIT'); } catch { /* non-fatal */ }
           }
           return {
-            content: [{ type: 'text', text: JSON.stringify(memories.map(m => ({
-              id: m.id, content: m.content, memoryType: m.memoryType,
-              tier: m.tier, weight: m.weight, project: m.project, scope: m.scope,
-              category: m.category, tags: m.tags,
-            }))) }],
+            content: [{ type: 'text', text: JSON.stringify({
+              method: result.method,
+              // Present only when meaning-ranking was asked for and not delivered. A caller that
+              // believes it got the vector ranking would attribute the order to the ranking
+              // instead of to its absence.
+              ...(result.reason ? { lexicalBecause: result.reason } : {}),
+              memories: result.memories.map(m => ({
+                id: m.id, content: m.content, memoryType: m.memoryType,
+                tier: m.tier, weight: m.weight, project: m.project, scope: m.scope,
+                category: m.category, tags: m.tags,
+              })),
+            }) }],
           };
         }
 
@@ -298,11 +304,26 @@ export function createMcpServer(): McpServer {
             void syncMemories().catch(() => { /* offline — local store is the source of truth */ });
             void syncInsights().catch(() => { /* offline — non-fatal */ });
           }
-          const sess = sessSvc.startSession(args.project ?? resolveProject().id, args.device);
-          const coreMemories = memSvc.recall({ query: args.project ?? '', project: args.project, tiers: ['core'], limit: 10 });
+          const startProject = args.project ?? resolveProject().id;
+          const sess = sessSvc.startSession(startProject, args.device);
+          // The project has to be the resolved identity, not the raw argument. Unset — which is
+          // what a SessionStart hook passes — the project predicate disappeared and this returned
+          // core memories from EVERY repository on the machine, so the one call whose whole job is
+          // "what do I already know about where I am" answered with everywhere.
+          const coreResult = await memSvc.recallScoped({
+            query: '', project: startProject, tiers: ['core'], limit: 10,
+          });
+          const coreMemories = coreResult.memories;
           for (const m of coreMemories) {
             try { memSvc.reinforce(m.id, 'CONTEXT_INJECT'); } catch { /* non-fatal */ }
           }
+          // Bring a slice of the store into the current vector space, off the critical path.
+          // This is how the embedding column gets filled: rows that predate it, rows written
+          // while no gateway was installed, and rows left behind by a gateway that has since been
+          // replaced are all the same job. Bounded per session so it converges over several
+          // sessions instead of making one of them slow, and fire-and-forget because a session
+          // must start whether or not a model is present (ADR-017).
+          void memSvc.backfillEmbeddings(SESSION_START_BACKFILL);
           return {
             content: [{ type: 'text', text: JSON.stringify({
               id: sess.id, project: sess.project, status: sess.status, startedAt: sess.startedAt,

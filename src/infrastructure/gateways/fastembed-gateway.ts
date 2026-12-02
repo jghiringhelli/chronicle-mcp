@@ -138,6 +138,16 @@ export class FastEmbedGateway implements EmbeddingGateway {
   private currentLength: number | null = null;
 
   /**
+   * The vector space this gateway writes, for `EmbeddingGateway.modelId`.
+   *
+   * Carries the quantisation, not just the model: `model_optimized.onnx` is the Q build, and an
+   * fp32 BGE-small would produce vectors close to these but not equal to them. "Close" is the
+   * dangerous case — a mismatch nobody notices is worse than one that breaks loudly — so the
+   * build is part of the identity.
+   */
+  readonly modelId = 'bge-small-en-v1.5-onnx-q';
+
+  /**
    * De-duplication threshold for BGE-small's space: 0.75.
    *
    * Measured against the 51-memory pool (ADR-028): 7 of 11 labelled duplicates suppressed, none

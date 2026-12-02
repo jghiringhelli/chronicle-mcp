@@ -15,6 +15,25 @@ import type { Embedding } from '../../domain/types.js';
  */
 export interface EmbeddingGateway {
   /**
+   * Which vector space this gateway produces, as a stable opaque identifier.
+   *
+   * Required rather than optional, because a **stored** vector without provenance cannot safely
+   * be compared with anything. Cosine between a BGE-small vector and a hashed-lexical one is a
+   * well-formed number that means nothing, and no caller can tell: the symptom is a recall
+   * ranking or a de-duplication quietly decided by arithmetic over two different spaces.
+   *
+   * Persistence is what makes this unavoidable. An in-memory pass embeds both sides with one
+   * gateway by construction; a vector written to `memories.embedding` outlives the gateway that
+   * wrote it, survives installing or removing `fastembed`, and is still sitting there when a
+   * different gateway reads it (ADR-017 made both installs normal, so both orders happen).
+   *
+   * Compared for equality, never parsed. It MUST change whenever the vectors change meaning —
+   * a different model, a different quantisation, a different feature set or dimension — because
+   * equality is the only thing standing between a stale vector and a silent misranking.
+   */
+  readonly modelId: string;
+
+  /**
    * Cosine at or above which this gateway's vectors mean "the same knowledge", for
    * de-duplication.
    *

@@ -130,6 +130,12 @@ const COLUMN_MIGRATIONS: ReadonlyArray<{
     why: "ADR-018 §1 — three explicit scopes. 'project' is what an unscoped row meant.",
   },
   {
+    table: 'memories',
+    column: 'embedding_model',
+    definition: 'TEXT',
+    why: 'A stored vector needs its space named, or it cannot be compared (EmbeddingGateway.modelId). Nullable: every existing row has a NULL embedding too.',
+  },
+  {
     table: 'contributors',
     column: 'kind',
     definition: "TEXT NOT NULL DEFAULT 'human'",

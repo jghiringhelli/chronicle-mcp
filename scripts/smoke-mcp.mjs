@@ -185,6 +185,22 @@ async function main() {
     /"scope":"project"/.test(both) && /"scope":"person"/.test(both),
     `project:${/"scope":"project"/.test(both)} person:${/"scope":"person"/.test(both)}`);
 
+  // The response says which ranking produced the order, so a caller can tell the keyword path
+  // from the fused one. It used to be a bare array, and the handler re-sorted the two scopes by
+  // weight — discarding the relevance order the ranker had just computed.
+  record('recall names the ranking that produced its order',
+    /"method":"(lexical|hybrid)"/.test(both) && /"memories":\[/.test(both),
+    both.replace(/\s+/g, ' ').slice(0, 90));
+
+  // Asked for meaning-ranking it either delivers it or names which of the four conditions
+  // stopped it. Silence would be the one unacceptable answer: a caller would read the keyword
+  // order as the fused one and blame the ranking for not helping.
+  const fused = await call(a.client, 'chronicle', { action: 'recall', query: TAG, semantic: true });
+  record('recall either fuses a vector ranking or says why it did not',
+    /"method":"hybrid"/.test(fused)
+      || /"lexicalBecause":"(no-gateway|unavailable|incomplete-coverage|empty-query)"/.test(fused),
+    fused.replace(/\s+/g, ' ').slice(0, 110));
+
   // ── session lifecycle (UC-004, F7) ──────────────────────────────────────────────────────
   const started = await call(a.client, 'session', { action: 'start', project: PROJECT });
   record('F7 session start returns context', started.length > 0,

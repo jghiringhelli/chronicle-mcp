@@ -21,6 +21,7 @@ import type { EmbeddingGateway } from '../../../src/ports/gateways/embedding-gat
  */
 const VOCAB = ['validate', 'input', 'server', 'dependency', 'injection', 'composition', 'testing', 'auth'];
 class FakeEmbeddings implements EmbeddingGateway {
+  readonly modelId = 'fake-count-vocab-v1';
   async available(): Promise<boolean> { return true; }
   async generate(text: string): Promise<number[]> { return this.vec(text); }
   async generateBatch(texts: string[]): Promise<number[][]> { return texts.map(t => this.vec(t)); }
@@ -222,6 +223,7 @@ describe('TeamPromotionService.promote (semantic mode)', () => {
   describe('the threshold comes from the gateway', () => {
     /** A gateway whose vectors are all identical, so cosine is always 1 — and a declared floor. */
     class AlwaysSimilar implements EmbeddingGateway {
+      readonly modelId = 'always-similar';
       constructor(readonly dedupThreshold?: number) {}
       async available(): Promise<boolean> { return true; }
       async generate(): Promise<number[]> { return [1, 0, 0]; }

@@ -29,11 +29,13 @@ describe('schema version', () => {
    * `COLUMN_MIGRATIONS`, and update the hash below to the one the failure prints.
    */
   const EXPECTED = {
+    // 4 since 2026-12-02: memories.embedding_model, so a stored vector carries the name of the
+    // space it is in and nothing compares two vectors from different ones.
     // 3 since 2026-10-27: prompt_log_buffer.analysed_at, the prompt-history lifecycle (EDR-005).
-    // The column is in COLUMN_MIGRATIONS too, which is what reaches a database that already exists.
-    version: 3,
+    // Each column is in COLUMN_MIGRATIONS too, which is what reaches a database that already exists.
+    version: 4,
     // sha256 of `${SCHEMA_TABLES_SQL}${SCHEMA_INDEXES_SQL}`, first 16 hex chars.
-    fingerprint: 'db8be0ee4b5db701',
+    fingerprint: '3ef6ea59331babec',
   };
 
   it('matches the schema it was stamped for', () => {

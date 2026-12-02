@@ -45,7 +45,7 @@ import { applyConcurrencyPragmas, ensureSchema } from '../../src/infrastructure/
 import { SqliteMemoryRepository } from '../../src/adapters/repositories/sqlite-memory-repository.js';
 import type { MemoryRepository } from '../../src/ports/repositories/memory-repository.js';
 import type { Embedding } from '../../src/domain/types.js';
-import { lexicalVector, cosine } from '../../src/infrastructure/gateways/lexical-vector-gateway.js';
+import { lexicalVector, cosine, LEXICAL_MODEL_ID } from '../../src/infrastructure/gateways/lexical-vector-gateway.js';
 import { FastEmbedGateway } from '../../src/infrastructure/gateways/fastembed-gateway.js';
 import { NodeIdGenerator } from '../../src/infrastructure/gateways/node-id-generator.js';
 import { NodeClock } from '../../src/infrastructure/gateways/node-clock.js';
@@ -142,7 +142,9 @@ function seed(repo: MemoryRepository): number {
       confirmed: m.confirmed,
     });
     repo.update({ ...created, weight: m.weight });
-    repo.attachEmbedding(m.id, lexicalVector(embeddableText(m.content, m.tags)));
+    // Stamped with the space these vectors are actually in, so a reader that checks the space
+    // before comparing (MemoryService.recallHybrid) accepts them instead of calling them stale.
+    repo.attachEmbedding(m.id, lexicalVector(embeddableText(m.content, m.tags)), LEXICAL_MODEL_ID);
   }
   return FIXTURE.length;
 }

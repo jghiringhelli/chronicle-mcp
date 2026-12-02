@@ -85,6 +85,29 @@ describe('migrateLocalSchema', () => {
     expect(row.scope).toBe('project');
   });
 
+  it('gives an existing vector somewhere to record its space', () => {
+    // The hazard is specific to this column: a database that already holds vectors comes out
+    // of the migration with the vector set and the space NULL, which is the one row shape
+    // findNeedingEmbedding has to recognise in order to repair it. The old table below has
+    // an `embedding` column and no `embedding_model`, which is exactly that database.
+    const db = openDb();
+    db.exec(OLD_MEMORIES);
+    const now = new Date().toISOString();
+    db.prepare(
+      `INSERT INTO memories (id, content, memory_type, created_at, last_accessed_at, embedding)
+       VALUES ('m-vec', 'embedded before the column existed', 'semantic', ?, ?, ?)`,
+    ).run(now, now, Buffer.from(new Float32Array([1, 0]).buffer));
+
+    const added = migrateLocalSchema(db);
+
+    expect(added).toContain('memories.embedding_model');
+    const row = db.prepare('SELECT embedding, embedding_model FROM memories WHERE id = ?')
+      .get('m-vec') as { embedding: Buffer; embedding_model: string | null };
+    // The vector survives, and its space is honestly unknown rather than wrongly assumed.
+    expect(row.embedding).toBeInstanceOf(Buffer);
+    expect(row.embedding_model).toBeNull();
+  });
+
   it('is idempotent — a second run adds nothing and does not throw', () => {
     const db = openDb();
     db.exec(OLD_MEMORIES);

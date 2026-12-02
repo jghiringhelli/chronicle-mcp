@@ -1,0 +1,53 @@
+{
+  "measurement": "store usage — whether anything reads or writes this memory store",
+  "recordedAt": "2026-12-02T23:23:47.020Z",
+  "machine": "win32-x64 / node 24.18.0",
+  "note": "Counts, lengths and timestamps only. No memory, prompt or insight content is read.",
+  "memories": {
+    "stored": 5,
+    "reads": 10,
+    "neverRead": 0,
+    "withVector": 5,
+    "vectorSpaces": [
+      {
+        "space": "bge-small-en-v1.5-onnx-q",
+        "n": 5
+      }
+    ],
+    "contentLengthChars": {
+      "p50": 943,
+      "p95": 1153,
+      "max": 1153
+    },
+    "firstWritten": "2026-10-29T02:01:35.125Z",
+    "lastWritten": "2026-11-11T04:49:56.475Z"
+  },
+  "sessions": {
+    "total": 11,
+    "neverClosed": 3,
+    "lastStarted": "2026-12-02T23:17:04.485Z"
+  },
+  "rowsPerSurface": {
+    "memories": 5,
+    "sessions": 11,
+    "insights": 0,
+    "preferences": 0,
+    "triggers": 0,
+    "solutions": 0,
+    "prompt_log_buffer": 0,
+    "contributors": 127,
+    "work_packages": 0,
+    "assignments": 0,
+    "merge_requests": 0
+  },
+  "emptySurfaces": [
+    "insights",
+    "preferences",
+    "triggers",
+    "solutions",
+    "prompt_log_buffer",
+    "work_packages",
+    "assignments",
+    "merge_requests"
+  ]
+}

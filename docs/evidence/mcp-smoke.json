@@ -1,15 +1,15 @@
 {
-  "ran_at": "2026-11-11T02:56:48.984Z",
+  "ran_at": "2026-12-02T23:22:41.617Z",
   "command": "node scripts/smoke-mcp.mjs",
   "node": "v24.18.0",
   "platform": "win32-x64",
   "server": "dist/cli.js",
   "chronicle_home": "throwaway temp directory (CHRONICLE_HOME) — the real ~/.chronicle is untouched",
   "handshake_ms": {
-    "instanceA": 338,
-    "instanceB": 321
+    "instanceA": 355,
+    "instanceB": 374
   },
-  "passed": 22,
+  "passed": 24,
   "failed": 0,
   "results": [
     {
@@ -20,7 +20,7 @@
     {
       "name": "UC-008 server starts over stdio with no configuration",
       "ok": true,
-      "detail": "connect+handshake 338ms"
+      "detail": "connect+handshake 355ms"
     },
     {
       "name": "ADR-011 exactly 4 tools are registered",
@@ -35,7 +35,7 @@
     {
       "name": "UC-001 step 1 remember succeeds",
       "ok": true,
-      "detail": "{\"id\":\"mem_d07e79e5-453d-42ea-8a11-d92c80e2eda7\",\"tier\":\"working\",\"weight\":0.5,\"scope\":\"project\",\"project\":\"chronicle-sm"
+      "detail": "{\"id\":\"mem_2e12c5d2-8746-42b2-bbb1-6d6f79e6a3be\",\"tier\":\"working\",\"weight\":0.5,\"scope\":\"project\",\"project\":\"chronicle-sm"
     },
     {
       "name": "UC-001 semantic memory lands in the working tier (not buffer)",
@@ -55,12 +55,12 @@
     {
       "name": "recall round-trip over MCP is under 200ms at smoke-test scale",
       "ok": true,
-      "detail": "1ms (NOT an NFR-03 measurement — that needs 10k memories, see RM-104)"
+      "detail": "2ms (NOT an NFR-03 measurement — that needs 10k memories, see RM-104)"
     },
     {
       "name": "ADR-018 remember derives the project from the repo when none is given",
       "ok": true,
-      "detail": "{\"id\":\"mem_38feb0b6-e834-43db-ac14-d62dbb0601fe\",\"tier\":\"working\",\"weight\":0.5,\"scope\":\"project\",\"project\":\"github.com/jghiringhelli/chronicle-mcp\",\"p"
+      "detail": "{\"id\":\"mem_da6d52fd-3002-4ff0-b480-0f6c210e82ed\",\"tier\":\"working\",\"weight\":0.5,\"scope\":\"project\",\"project\":\"github.com/jghiringhelli/chronicle-mcp\",\"p"
     },
     {
       "name": "ADR-018 the derived id comes from the remote, not a fallback",
@@ -75,7 +75,7 @@
     {
       "name": "ADR-018 a person-scoped memory is not pinned to a project",
       "ok": true,
-      "detail": "{\"id\":\"mem_4bfb5bd6-e8b7-4155-a304-046252a0664e\",\"tier\":\"working\",\"weight\":0.5,\"scope\":\"person\",\"projectSource\":\"remote\"}"
+      "detail": "{\"id\":\"mem_a9aaf492-d0c1-46b4-b286-a314c96b056b\",\"tier\":\"working\",\"weight\":0.5,\"scope\":\"person\",\"projectSource\":\"remote\"}"
     },
     {
       "name": "ADR-018 recall returns project scope and person scope together",
@@ -83,14 +83,24 @@
       "detail": "project:true person:true"
     },
     {
+      "name": "recall names the ranking that produced its order",
+      "ok": true,
+      "detail": "{\"method\":\"lexical\",\"memories\":[{\"id\":\"mem_a9aaf492-d0c1-46b4-b286-a314c96b056b\",\"content\""
+    },
+    {
+      "name": "recall either fuses a vector ranking or says why it did not",
+      "ok": true,
+      "detail": "{\"method\":\"hybrid\",\"memories\":[{\"id\":\"mem_a9aaf492-d0c1-46b4-b286-a314c96b056b\",\"content\":\"smoke-1796253760357"
+    },
+    {
       "name": "F7 session start returns context",
       "ok": true,
-      "detail": "{\"id\":\"sess_102172b9-bd63-4d43-a5a5-dd50ed32ed15\",\"project\":\"chronicle-smoke\",\"status\":\"active\",\"sta"
+      "detail": "{\"id\":\"sess_64f618d0-35ac-4e82-a6d6-a51fa02be8e1\",\"project\":\"chronicle-smoke\",\"status\":\"active\",\"sta"
     },
     {
       "name": "F7 session end applies decay and promotion",
       "ok": true,
-      "detail": "{\"id\":\"sess_102172b9-bd63-4d43-a5a5-dd50ed32ed15\",\"status\":\"ended\",\"endedAt\":\"2026-11-11T02:56:48.95"
+      "detail": "{\"id\":\"sess_64f618d0-35ac-4e82-a6d6-a51fa02be8e1\",\"status\":\"ended\",\"endedAt\":\"2026-12-02T23:22:41.54"
     },
     {
       "name": "distill phase 1 returns a prompt and the ids it covers",

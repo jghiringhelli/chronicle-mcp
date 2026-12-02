@@ -77,3 +77,19 @@ routes_to: [ledger]
   were found, after the hook had already been declared working.
 
 ---
+
+- Moved from `.claude/ledger.md` on 2026-12-02 to keep it inside its 300-line read budget.
+  They bind exactly as much here.
+
+- `[2026-09-13]` — One reading is not a measurement, and a median is not one either when there is a
+  warm-up curve. The benchmark sampled NFR-03 thirty times and NFR-02/NFR-04 **once**, and that
+  inconsistency decided verdicts: ten cold starts gave 349…220ms and five decay passes gave
+  573…234ms, both monotonic warm-ups rather than noise. The `251ms` and `363ms` recorded as *verified*
+  in ADR-021 and spec §5 were whichever point of the curve the run happened to land on — and the decay
+  pass actually takes ~600ms cold on this host, over its 500ms budget. Cold and steady are now
+  reported separately, and the verdict is judged on cold, because that is the user's situation.
+- `[2026-09-16]` — When you fix the mechanism, re-read the test. The acceptance check asserted that
+  an app role *cannot re-point `chronicle.user_id`*. After ADR-024 the policy stopped reading that
+  variable, so the assertion became true-but-irrelevant and still failed — it was testing the
+  mechanism, not the property. Rewritten to make the claim as loudly as possible and then verify it
+  buys nothing: read 0 rows, update 0 rows, insert refused.

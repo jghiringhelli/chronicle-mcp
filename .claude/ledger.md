@@ -59,21 +59,21 @@ When the user says *"don't do that"* about a pattern produced here, append a lin
   assertion would notice them changing. When a unit is a dependency of a measurement, read its MSI
   before trusting the measurement, and never read 100% lines as "tested".
 
+- `[2026-12-02]` — A measurement one layer below where the product reads it is not a measurement
+  of the product. The ranking change moved recall from MRR 0.26 to 0.76 and the experiment proved
+  it on `MemoryService.recall` — while the MCP handler above it unioned the two scopes and
+  `sort((a, b) => b.weight - a.weight)`, which is the pre-change behaviour restored: every number
+  published for eight weeks was true of a function the tool did not call. Measure at the boundary.
+- `[2026-12-02]` — Quality metrics are conditional on use, and nothing here measured use. Six
+  records of recall and dedup quality, tuned against a 51-memory fixture; the real store held **5
+  memories read once in total**, a NULL vector on every row, 10 of 16 tables empty and three
+  sessions never closed since September, so decay had never run; the one automatic hook wrote a
+  contributor row and read nothing. `scripts/store-usage.mjs` now reports that prior — counts only,
+  never content — because an unasked question has no answer to score.
+
 > Entries before 2026-09-12 live in `.claude/ledger-archive.md` — moved, not deleted, so this node
 > stays inside its read budget. They bind exactly as much as the ones below.
 
-- `[2026-09-13]` — One reading is not a measurement, and a median is not one either when there is a
-  warm-up curve. The benchmark sampled NFR-03 thirty times and NFR-02/NFR-04 **once**, and that
-  inconsistency decided verdicts: ten cold starts gave 349…220ms and five decay passes gave
-  573…234ms, both monotonic warm-ups rather than noise. The `251ms` and `363ms` recorded as *verified*
-  in ADR-021 and spec §5 were whichever point of the curve the run happened to land on — and the decay
-  pass actually takes ~600ms cold on this host, over its 500ms budget. Cold and steady are now
-  reported separately, and the verdict is judged on cold, because that is the user's situation.
-- `[2026-09-16]` — When you fix the mechanism, re-read the test. The acceptance check asserted that
-  an app role *cannot re-point `chronicle.user_id`*. After ADR-024 the policy stopped reading that
-  variable, so the assertion became true-but-irrelevant and still failed — it was testing the
-  mechanism, not the property. Rewritten to make the claim as loudly as possible and then verify it
-  buys nothing: read 0 rows, update 0 rows, insert refused.
 - `[2026-09-16]` — A suite that only passes has not shown it can fail. Every isolation check went
   green after the fix, which is precisely the position the suite was in at 12/12 while the hole was
   open. It now builds a throwaway table with the OLD vulnerable policy and replays the same lie

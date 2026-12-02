@@ -32,11 +32,11 @@ this table said *2026-09-10* above eight rows for two months while four of them 
 | `cascade-check-after.json` | `gs-cascade-check` | **0 errors**, 4 warnings · 2026-09-10 |
 | `typecheck.txt` | `tsc --noEmit` | **exit 0** · 2026-09-10 |
 | `lint.txt` | `eslint .` — one scope now, where two had drifted | **0 errors**, 54 waived warnings (exc-009) · 2026-11-10 |
-| `test-coverage.txt` | `vitest run --coverage` | **428 / 428 passed**, **64.05% lines** · 2026-11-13 |
+| `test-coverage.txt` | `vitest run --coverage` | **461 / 461 passed**, **65.91% lines** · 2026-12-02 |
 | `mutation.txt` | `stryker run` | **MSI 36.92%** · 2026-09-13 |
 | `dependency-policy.txt` | `check-dependency-policy.mjs` | ok · 2026-09-10 |
 | `build.txt` | `tsup` | exit 0 · 2026-09-10 |
-| `mcp-smoke.json` | `smoke-mcp.mjs` — generative execution | **22 / 22 checks** · 2026-11-10 |
+| `mcp-smoke.json` | `smoke-mcp.mjs` — generative execution | **24 / 24 checks** · 2026-12-02 |
 | `nfr-bench.json` | `bench-nfr.mjs --full` — the only record here that **fails** | NFR-03 p95 **30ms** at 10k ✔ · NFR-04 median **315ms** at 50k ✔ · NFR-02 median **447ms** against 300 ✘ (RM-109) · 2026-11-12 |
 
 ### Experiments — quality, not pass/fail
@@ -47,6 +47,25 @@ A gate answers *did it run*. These answer *is it any good*, which no gate here c
 |---|---|---|
 | `recall-experiment.json` | `pnpm run experiment:recall` — 51 memories, 35 labelled queries | keyword-legacy **MRR 0.26 / R@5 0.42** → shipped **0.76 / 0.83**; vectors-only 0.73 / 0.72; hybrid 0.80 / 0.79. Re-run 2026-11-13 after the padding trim: every configuration **+0.000**, and the model path's cost **151ms → 53ms** |
 | `embedding-sequence-length.json` | `bench-embedding-length.mjs --write` — the cost of fastembed's fixed 512-token padding | **3.28x** at the 64 rung (p50 144→44ms on a loaded host; the ratio is what reproduces). Every rung down to 64 returns a vector **identical** to the 512 one — cosine **1.000000** — because padding is masked out of attention. At 32 the passage vector falls to **0.960207**: that is truncation, and it is why the ladder stops at 64 |
+
+### Use, not quality — the prior every other number here assumes
+
+| File | Instrument | Result |
+|---|---|---|
+| `store-usage.json` | `store-usage.mjs --write` — counts, lengths and timestamps from the real store; **no memory, prompt or insight content is read** | 2026-12-01, before: **5 memories, 1 read between them**, 0 with a vector, 10 of 16 tables empty, 3 sessions never closed. After the loop was wired, 2026-12-02: **10 reads, 0 never read, 5 of 5 vectors** in one space |
+
+Every other record in this directory answers *is the answer good* — MRR, precision, p95. None of
+them answers *did anyone ask*, and for two months none of them would have caught what the first
+run of this instrument found: the ranking was being tuned against a 51-memory fixture while the
+real store held five memories that had been read once in total, with a NULL vector on every row,
+and the one hook that fired automatically wrote a contributor row and never read a memory. A
+quality metric is conditional on use; this is the condition, and it was unmeasured.
+
+The 2026-12-02 column is not a quality claim. It says the loop now runs — memories are recalled
+at session start, vectorised at write time, and sessions close — which is a statement about
+mechanism. Whether recall quality holds on a store of this shape is still open: the fixture's
+memories are ~144 characters and the real ones ~940 (p50), a 6.5× difference the labelled corpus
+does not represent.
 
 A `+0.000` is only evidence when the run could have reported otherwise, so the padding trim was
 checked against a **negative control** rather than trusted: with `sequenceLengthFor` forced below

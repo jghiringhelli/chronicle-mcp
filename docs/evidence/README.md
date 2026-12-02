@@ -52,7 +52,7 @@ A gate answers *did it run*. These answer *is it any good*, which no gate here c
 
 | File | Instrument | Result |
 |---|---|---|
-| `store-usage.json` | `store-usage.mjs --write` — counts, lengths and timestamps from the real store; **no memory, prompt or insight content is read** | 2026-12-01, before: **5 memories, 1 read between them**, 0 with a vector, 10 of 16 tables empty, 3 sessions never closed. After the loop was wired, 2026-12-02: **10 reads, 0 never read, 5 of 5 vectors** in one space |
+| `store-usage.json` | `store-usage.mjs --write` — counts, lengths and timestamps from the real store; **no memory, prompt or insight content is read** | 2026-12-01, before: **5 memories, 1 read between them**, 0 with a vector, 8 of 11 surfaces empty, 3 sessions never closed. After the loop was wired, 2026-12-02: **10 reads, 0 never read, 5 of 5 vectors** in one space — and still **8 of 11 surfaces empty** |
 
 Every other record in this directory answers *is the answer good* — MRR, precision, p95. None of
 them answers *did anyone ask*, and for two months none of them would have caught what the first
@@ -63,7 +63,10 @@ quality metric is conditional on use; this is the condition, and it was unmeasur
 
 The 2026-12-02 column is not a quality claim. It says the loop now runs — memories are recalled
 at session start, vectorised at write time, and sessions close — which is a statement about
-mechanism. Whether recall quality holds on a store of this shape is still open: the fixture's
+mechanism. The empty-surface count does **not** move, and it is reported for that reason: eight
+features (insights, preferences, triggers, solutions, the prompt buffer, work packages,
+assignments, merge requests) have still never run on this machine, and four tools with roughly
+forty actions is a surface that claim cannot support. Whether recall quality holds on a store of this shape is still open: the fixture's
 memories are ~144 characters and the real ones ~940 (p50), a 6.5× difference the labelled corpus
 does not represent.
 

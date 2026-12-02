@@ -111,3 +111,71 @@ describe('SessionService', () => {
     });
   });
 });
+
+/**
+ * Starting a session closes what the project left open.
+ *
+ * The defect: only an explicit `end` closed a session, and nothing guarantees one arrives — the
+ * editor is killed, the machine sleeps, the hook times out. `findActiveByProject` returns one
+ * row, so a later `end` closed whichever it found and the others were unreachable. Measured on
+ * the real store on 2026-12-01: three non-smoke sessions, all with `ended_at` NULL, back to
+ * September. Ending is what runs decay and tier promotion (ADR-012), so none had ever run.
+ *
+ * Driven through the real SQLite repository, like the rest of this file: a double would not show
+ * that `findActiveByProject`'s SQL actually stops returning the row once it is closed, which is
+ * the only reason the loop in `startSession` terminates.
+ */
+describe('SessionService.startSession — superseding what was left open', () => {
+  let svc: SessionService;
+  let repo: SqliteSessionRepository;
+
+  beforeEach(() => {
+    const db = new Database(':memory:');
+    db.exec(SCHEMA_SQL);
+    repo = new SqliteSessionRepository(db);
+    svc = new SessionService(repo, new NodeIdGenerator(), new NodeClock());
+  });
+
+  it('closes a session the project left open', () => {
+    const abandoned = svc.startSession('proj');
+
+    const fresh = svc.startSession('proj');
+
+    const closed = repo.findById(abandoned.id);
+    expect(closed?.endedAt).toBeTruthy();
+    expect(closed?.summary).toContain('superseded');
+    expect(repo.findById(fresh.id)?.endedAt).toBeFalsy();
+  });
+
+  it('leaves exactly one active session behind, however many starts came before', () => {
+    svc.startSession('proj');
+    svc.startSession('proj');
+    const last = svc.startSession('proj');
+
+    expect(svc.getActiveSession('proj')?.id).toBe(last.id);
+    const open = repo.findCrashed('proj').concat(
+      svc.getActiveSession('proj') ? [svc.getActiveSession('proj')!] : [],
+    );
+    // Whatever `findCrashed` considers open, the set must not contain two live sessions.
+    expect(open.filter((s) => !s.endedAt)).toHaveLength(1);
+  });
+
+  it('leaves another project’s open session alone', () => {
+    const other = svc.startSession('other-proj');
+
+    svc.startSession('proj');
+
+    expect(repo.findById(other.id)?.endedAt).toBeFalsy();
+    expect(svc.getActiveSession('other-proj')?.id).toBe(other.id);
+  });
+
+  it('still ends cleanly by project after a supersede', () => {
+    svc.startSession('proj');
+    const current = svc.startSession('proj');
+
+    const ended = svc.endSession(current.id, 'done');
+
+    expect(ended.endedAt).toBeTruthy();
+    expect(svc.getActiveSession('proj')).toBeNull();
+  });
+});
